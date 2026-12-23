@@ -3982,7 +3982,7 @@ const inM=m=>m==null?'—':m<=0?'agora':m<1?Math.max(1,Math.round(m*30.4))+' dia
 const tAt=m=>T0+m*MO;
 // versão de consulta (window.RO=1 no build): navega por tudo, mas não altera parâmetros, estoque, "Feito" nem dados
 const RO=!!window.RO,ROCFG=window.RO_CFG||{};
-const LS={get(k){if(RO&&k in{'rod.par2':1,'rod.data2':1,'rod.estq':1,'rod.done':1,'rod.stock':1,'rod.wsize':1,'rod.cap':1})return ROCFG[k]??null;try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){if(RO&&!/^rod\.(ui|mode|theme)/.test(k))return false;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const LS={get(k){if(RO&&k=='rod.done'){let l=null;try{l=JSON.parse(localStorage.getItem('rod.ro.done'))}catch(e){}return{...(ROCFG[k]||{}),...(l||{})}}if(RO&&k in{'rod.par2':1,'rod.data2':1,'rod.estq':1,'rod.stock':1,'rod.wsize':1,'rod.cap':1})return ROCFG[k]??null;try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){if(RO&&k=='rod.done')k='rod.ro.done';else if(RO&&!/^rod\.(ui|mode|theme)/.test(k))return false;try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 
 /* ---------- parâmetros ---------- */
 const DEF={yE:23,vE:21,limE:19,yA:34,vA:36,limA:38,yB:54,vB:38,limB:19,yC:3,vC:4,yD:3,vD:6,newE:32,newA:27,newB:68,rE:.23,rA:.65,rB:.37,rC:.08,k:2.5,margin:1,green:60,red:30,soon:30,agrup:3,bUsin:27,okE0:15,okE1:40,okA0:22,okA1:45,okB0:10,okB1:85,okC1:12,errE:4,errA:4,errB:8,errC:2.5,tagDays:60,dRod:2,bT:9.5,bTg:3.2,bX:16,bXg:6.35,diffE:8,cavaLim:5,minGain:1,costWheel:8500,costTurn:2800,costLab:4000,costInv:3000,stockPct:15,cap:10};
@@ -4612,6 +4612,11 @@ function stopNeedOld(st){const L=st.L,ln=[];
  const tr=st.kinds.t.length;if(tr){const nN=st.kinds.t.filter(e=>needRange(e,st.ex).k=='nova').length;ln.unshift(`<b>${tr} rodeiro(s)</b> para troca${nN?` · ${nN} novo(s)`:''}${tr-nN?` · ${tr-nN} usado(s)/usinado(s) na faixa`:''}${tr>1?' <span class="mut">(a faixa já considera que esses rodeiros entram juntos)</span>':''}`)}
  return ln.join('<br>')}
 let DONE=LS.get('rod.done')||{};
+// marcas "Feito" compartilhadas (Firebase Realtime Database, REST sem chave; regras do banco limitam a escrita a /done)
+const DURL=(window.RO_CFG||{}).doneUrl||'';
+async function doneSync(){if(!DURL)return;try{const r=await fetch(DURL.replace(/\/$/,'')+'/done.json',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json()||{};const k2=k=>k.replace('_','|');const R={};for(const[k,v]of Object.entries(j))R[k2(k)]=v;DONE=R;LS.set('rod.done',DONE);render()}catch(e){console.warn('Feito compartilhado indisponível')}}
+async function donePut(k,v){if(!DURL)return true;try{const r=await fetch(DURL.replace(/\/$/,'')+'/done/'+encodeURIComponent(k.replace('|','_'))+'.json',{method:v?'PUT':'DELETE',body:v?JSON.stringify(v):undefined});return r.ok}catch(e){return false}}
+setTimeout(doneSync,1500);setInterval(doneSync,120000);
 // estoque de rodeiros (Mateus, 23/12/2026): frota, bandagem, combo montado, situação, quantidade
 let ESTQ=LS.get('rod.estq')||[];const saveEq=()=>LS.set('rod.estq',ESTQ);
 function stockPlan(W){
@@ -4899,11 +4904,16 @@ function render(){
  if(RO)roLock();
 }
 function roLock(){
- for(const el of document.querySelectorAll('#app [data-p]:not(.wh),#app [data-eq],#app [data-done],#app [data-stock],#app [data-wsize],#app [data-cap],#app #csv,#app #ff,#app #eqimp'))el.disabled=true;
+ for(const el of document.querySelectorAll('#app [data-p]:not(.wh),#app [data-eq],#app [data-stock],#app [data-wsize],#app [data-cap],#app #csv,#app #ff,#app #eqimp'))el.disabled=true;
  for(const el of document.querySelectorAll('#app #applybar,#app #discp,#app #applyp,#app #resetp,#app #dirpick,#app #imp,#app #merge,#app #demo,#app #copytpl,#app #eqadd,#app #eqexp,#app label.btnl,#app [data-eqdel],#dirbtn'))el.style.display='none';
  if(!$('#robadge')){const b=document.createElement('span');b.id='robadge';b.className='badge';b.textContent='Versão de consulta · só navegação';$('#src')?.before(b)}}
 function recalc(){FLEET=build(DATA);compute();render()}
-document.addEventListener('change',e=>{const i=e.target.closest?.('input[data-done]');if(!i)return;const k=i.dataset.done;if(i.checked)DONE[k]={at:new Date().toLocaleDateString('pt-BR')};else delete DONE[k];LS.set('rod.done',DONE);render()});
+document.addEventListener('change',e=>{const i=e.target.closest?.('input[data-done]');if(!i)return;const k=i.dataset.done,on=i.checked;i.checked=!on;doneAsk(k,on)});
+function doneAsk(k,on){document.getElementById('dconf')?.remove();const[l,m]=k.split('|');const d=document.createElement('div');d.id='dconf';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+ d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
+ d.innerHTML=`<div class="card" style="max-width:420px;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.5)"><h3 style="margin:0 0 8px">Tem certeza?</h3><p style="margin:0 0 6px">${on?'Marcar como <b>feita</b>':'Desmarcar'} a parada da loco <b>${esc(l)}</b>${m?' ('+esc(m.split('-').reverse().join('/'))+')':''}?</p>${RO&&!DURL?'<p class="sm mut" style="margin:0 0 14px">A marca fica salva só neste navegador.</p>':DURL?'<p class="sm mut" style="margin:0 0 14px">A marca fica visível para todos que abrem o painel.</p>':'<p style="margin:0 0 14px"></p>'}<div style="display:flex;gap:8px;justify-content:flex-end"><button id="dcNo">Cancelar</button><button class="on" id="dcYes">${on?'Sim, foi feita':'Sim, desmarcar'}</button></div></div>`;
+ document.body.appendChild(d);const close=()=>d.remove();d.querySelector('#dcNo').onclick=close;d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key=='Escape')close()});
+ d.querySelector('#dcYes').onclick=async()=>{const v=on?{at:new Date().toLocaleDateString('pt-BR')}:null;const ok=await donePut(k,v);if(!ok){d.querySelector('p').innerHTML='<b class="bad">Não consegui gravar a marca para todos. Verifique a internet e tente de novo.</b>';return}if(v)DONE[k]=v;else delete DONE[k];LS.set('rod.done',DONE);close();render()};d.querySelector('#dcYes').focus()}
 function boot(){
  try{localStorage.removeItem('rod.data')}catch(e){}
  const imp=LS.get('rod.data2');DATA=imp&&imp.rows?.length?imp:EMPTY;
