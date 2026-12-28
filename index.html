@@ -216,7 +216,7 @@ button.kpi:hover{border-color:var(--line2);transform:translateY(-1px)}
 .pdone td{opacity:.55}.pdone td:first-child,.pdone td:last-child{opacity:1}.pchk{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}.pchk input{width:20px;height:20px;accent-color:#4fd18b}
 .modeb{display:inline-grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;color:#efc476}.modeb svg{transition:transform .4s}.modeb:hover svg{transform:rotate(25deg)}[data-mode=day] .modeb{color:#2c4a57}
 </style>
-<script>window.RO=1;</script>
+<script>window.RO=1;window.RO_CFG={"doneSb":{"url":"https://ppmjbcxjhnojjfwwgtnt.supabase.co","key":"sb_publishable_cOnC_VyDrhar-vNiXd8HNw_Pw5Qwivw"}};</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -4613,10 +4613,16 @@ function stopNeedOld(st){const L=st.L,ln=[];
  const tr=st.kinds.t.length;if(tr){const nN=st.kinds.t.filter(e=>needRange(e,st.ex).k=='nova').length;ln.unshift(`<b>${tr} rodeiro(s)</b> para troca${nN?` · ${nN} novo(s)`:''}${tr-nN?` · ${tr-nN} usado(s)/usinado(s) na faixa`:''}${tr>1?' <span class="mut">(a faixa já considera que esses rodeiros entram juntos)</span>':''}`)}
  return ln.join('<br>')}
 let DONE=LS.get('rod.done')||{};
-// marcas "Feito" compartilhadas (Firebase Realtime Database, REST sem chave; regras do banco limitam a escrita a /done)
-const DURL=(window.RO_CFG||{}).doneUrl||'';
-async function doneSync(){if(!DURL)return;try{const r=await fetch(DURL.replace(/\/$/,'')+'/done.json',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json()||{};const k2=k=>k.replace('_','|');const R={};for(const[k,v]of Object.entries(j))R[k2(k)]=v;DONE=R;LS.set('rod.done',DONE);render()}catch(e){console.warn('Feito compartilhado indisponível')}}
-async function donePut(k,v){if(!DURL)return true;try{const r=await fetch(DURL.replace(/\/$/,'')+'/done/'+encodeURIComponent(k.replace('|','_'))+'.json',{method:v?'PUT':'DELETE',body:v?JSON.stringify(v):undefined});return r.ok}catch(e){return false}}
+// marcas "Feito" compartilhadas: Supabase (RO_CFG.doneSb={url,key}, tabela feito, chave publicável + RLS) ou Firebase (RO_CFG.doneUrl)
+const DSB=(window.RO_CFG||{}).doneSb||null,DFB=(window.RO_CFG||{}).doneUrl||'',DURL=DSB?DSB.url:DFB;
+const sbH=x=>({apikey:DSB.key,'Content-Type':'application/json',...(x||{})});const sbU=p=>DSB.url.replace(/\/$/,'')+'/rest/v1/'+p;
+async function doneSync(){if(!DURL)return;try{let R={};if(DSB){const r=await fetch(sbU('feito?select=chave,at'),{headers:sbH(),cache:'no-store'});if(!r.ok)throw 0;for(const x of await r.json())R[x.chave]={at:x.at}}
+ else{const r=await fetch(DFB.replace(/\/$/,'')+'/done.json',{cache:'no-store'});if(!r.ok)throw 0;for(const[k,v]of Object.entries(await r.json()||{}))R[k.replace('_','|')]=v}
+ DONE=R;LS.set('rod.done',DONE);render()}catch(e){console.warn('Feito compartilhado indisponível')}}
+async function donePut(k,v){if(!DURL)return true;try{let r;
+ if(DSB)r=v?await fetch(sbU('feito'),{method:'POST',headers:sbH({Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({chave:k,at:v.at})}):await fetch(sbU('feito?chave=eq.'+encodeURIComponent(k)),{method:'DELETE',headers:sbH()});
+ else r=await fetch(DFB.replace(/\/$/,'')+'/done/'+encodeURIComponent(k.replace('|','_'))+'.json',{method:v?'PUT':'DELETE',body:v?JSON.stringify(v):undefined});
+ return r.ok}catch(e){return false}}
 setTimeout(doneSync,1500);setInterval(doneSync,120000);
 // estoque de rodeiros (Mateus, 23/12/2026): frota, bandagem, combo montado, situação, quantidade
 // contagem de estoque informada pelo Mateus; ao mudar EQB.v, substitui o estoque salvo no navegador
