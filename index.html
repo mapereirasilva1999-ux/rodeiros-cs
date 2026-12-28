@@ -216,7 +216,7 @@ button.kpi:hover{border-color:var(--line2);transform:translateY(-1px)}
 .pdone td{opacity:.55}.pdone td:first-child,.pdone td:last-child{opacity:1}.pchk{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}.pchk input{width:20px;height:20px;accent-color:#4fd18b}
 .modeb{display:inline-grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;color:#efc476}.modeb svg{transition:transform .4s}.modeb:hover svg{transform:rotate(25deg)}[data-mode=day] .modeb{color:#2c4a57}
 </style>
-<script>window.RO=1;window.RO_CFG={"rod.estq": []};</script>
+<script>window.RO=1;</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -4620,7 +4620,7 @@ async function donePut(k,v){if(!DURL)return true;try{const r=await fetch(DURL.re
 setTimeout(doneSync,1500);setInterval(doneSync,120000);
 // estoque de rodeiros (Mateus, 23/12/2026): frota, bandagem, combo montado, situação, quantidade
 // contagem de estoque informada pelo Mateus; ao mudar EQB.v, substitui o estoque salvo no navegador
-const EQB={v:'2026-12-28',rows:[]};
+const EQB={v:'2026-12-28',rows:[{fr:'AC44',b:68,combo:false,sit:'pronto',qt:2,obs:'Roda nova'},{fr:'AC44',b:37,combo:false,sit:'pronto',qt:1,obs:'Usinada'},{fr:'AC44',b:36,combo:false,sit:'pronto',qt:3,obs:'Usinada'},{fr:'AC44',b:35,combo:false,sit:'pronto',qt:2,obs:'Usinada'},{fr:'AC44',b:33,combo:false,sit:'pronto',qt:1,obs:'Usinada'},{fr:'SD70BB',b:68,combo:false,sit:'pronto',qt:1,obs:'Roda nova'},{fr:'GT46',b:68,combo:false,sit:'pronto',qt:3,obs:'Roda nova'}]};
 let ESTQ=LS.get('rod.estq');const saveEq=()=>LS.set('rod.estq',ESTQ);
 if(RO){if(!ESTQ)ESTQ=EQB.rows.map(x=>({...x}))}else if(LS.get('rod.estq.v')!==EQB.v){ESTQ=EQB.rows.map(x=>({...x}));saveEq();LS.set('rod.estq.v',EQB.v)}
 ESTQ=ESTQ||[];
